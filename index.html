@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' data: blob:; object-src 'none'; form-action 'self'; base-uri 'none'">
   <meta name="theme-color" content="#365746">
   <meta name="description" content="记录播种、浇水和采收，按日期查看日记和生长对比照片。">
   <link rel="icon" type="image/svg+xml" href="./assets/icon.svg">
   <link rel="apple-touch-icon" href="./assets/icon.svg">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./src/styles.css?v=3">
-  <link rel="stylesheet" href="./src/journal.css">
-  <link rel="stylesheet" href="./src/entry-form.css">
+  <link rel="stylesheet" href="./src/styles.css?v=4">
+  <link rel="stylesheet" href="./src/journal.css?v=4">
+  <link rel="stylesheet" href="./src/entry-form.css?v=4">
   <title>一方小院 · Sprout Garden</title>
 </head>
 <body>
@@ -20,6 +21,6 @@
   <dialog id="modal" aria-labelledby="modal-title"></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <noscript>请开启 JavaScript，开始记录你的花园。</noscript>
-  <script type="module" src="./src/app.js?v=3"></script>
+  <script type="module" src="./src/app.js?v=4"></script>
 </body>
 </html>

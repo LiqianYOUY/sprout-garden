@@ -1,4 +1,4 @@
-import { createInitialState, validateBackup } from './core.js?v=3';
+import { createInitialState, validateBackup } from './core.js?v=4';
 
 const DATABASE = 'sprout-garden';
 const STORE = 'garden';

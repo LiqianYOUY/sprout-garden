@@ -1,6 +1,6 @@
-import { daysBetween, today, uid } from './core.js?v=3';
-import { entryTypes, stages } from './catalog.js?v=3';
-import { esc, icon, button } from './ui.js';
+import { daysBetween, today, uid } from './core.js?v=4';
+import { entryTypes, stages } from './catalog.js?v=4';
+import { esc, icon, button } from './ui.js?v=4';
 
 function option(value, label, selected) {
   return `<option value="${esc(value)}"${value === selected ? ' selected' : ''}>${esc(label)}</option>`;

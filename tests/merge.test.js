@@ -53,7 +53,7 @@ test('a merge preserves prior entries, plant details and settings, including aft
     ...berry, status: 'growing', stage: 'seed', plantedAt: record.date, nextWater: today(),
   });
   const newEntries = restored.entries.slice(1);
-  assert.ok(newEntries.every(entry => entry.date === record.date && entry.city === record.city));
+  assert.ok(newEntries.every(entry => entry.date === record.date && !Object.hasOwn(entry, 'city')));
   assert.deepEqual(newEntries.filter(e => e.type === 'sow').map(e => [e.variety, e.seeds]), [['试验 A', 2], ['试验 B', 3]]);
   const garden = newEntries.find(e => e.type === 'garden');
   assert.equal(garden.text, record.note);
@@ -65,6 +65,37 @@ test('a merge preserves prior entries, plant details and settings, including aft
   assert.deepEqual(comparison.comparison, record.comparison.photos.map(p => ({
     date: p.recorded, caption: p.caption, description: p.description, photo: p.photo,
   })));
+});
+
+test('sowing uses seeds for new and planned plants while keeping established plants unchanged', () => {
+  const record = journal();
+  record.sowings[0].name = '空心菜';
+  const state = createInitialState();
+  const plant = state.plants.find(p => p.species === 'kangkong');
+  assert.equal(plant.propagation, 'cutting');
+  for (const link of [plant.id, ':new']) {
+    const result = buildJournalMerge(state, record, { 'seed-a': link }).state;
+    const target = result.entries.find(e => e.sourceId === 'seed-a').plantId;
+    const crop = result.plants.find(p => p.id === target);
+    assert.equal(crop.status, 'growing');
+    assert.equal(crop.propagation, 'seed');
+  }
+  plant.status = 'growing';
+  const merged = buildJournalMerge(state, record).state;
+  assert.deepEqual(merged.plants.find(p => p.id === plant.id), plant);
+});
+
+test('a comparison preserves a planned propagation choice or defaults by species for new plants', () => {
+  const record = journal();
+  record.comparison.name = '空心菜';
+  const state = createInitialState();
+  const plant = state.plants.find(p => p.species === 'kangkong');
+  plant.propagation = 'seed';
+  const selected = buildJournalMerge(state, record).state;
+  assert.equal(selected.plants.find(p => p.id === plant.id).propagation, 'seed');
+  const separate = buildJournalMerge(state, record, { growth: ':new' }).state;
+  const id = separate.entries.find(e => e.sourceId === 'growth').plantId;
+  assert.equal(separate.plants.find(p => p.id === id).propagation, 'cutting');
 });
 
 test('re-import after editing does not replace edits or duplicate plants, entries, or photos', () => {

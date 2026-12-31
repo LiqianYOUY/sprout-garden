@@ -6,7 +6,7 @@ const CATEGORIES = ['fruit', 'vegetable', 'herb', 'other'];
 const STATUSES = ['planned', 'growing', 'archived'];
 const STAGES = ['seed', 'seedling', 'vegetative', 'flowering', 'fruiting', 'harvest'];
 const ENTRY_TYPES = ['note', 'water', 'feed', 'harvest', 'stage', 'prune', 'repot', 'pest', 'sow', 'garden'];
-const PLANT_FIELDS = ['id', 'name', 'species', 'category', 'status', 'stage', 'plantedAt', 'location', 'method', 'potSize', 'drainage', 'notes', 'photo', 'waterEvery', 'feedEvery', 'nextWater', 'nextFeed', 'createdAt'];
+const PLANT_FIELDS = ['id', 'name', 'species', 'category', 'status', 'stage', 'plantedAt', 'location', 'propagation', 'method', 'potSize', 'drainage', 'notes', 'photo', 'waterEvery', 'feedEvery', 'nextWater', 'nextFeed', 'createdAt'];
 const ENTRY_FIELDS = ['id', 'plantId', 'type', 'date', 'text', 'photo', 'height', 'weight', 'createdAt', 'sourceId', 'seeds', 'variety', 'city', 'comparison'];
 
 export function uid() {
@@ -46,6 +46,10 @@ export function formatDate(date) {
   return `${value.getUTCMonth() + 1}月${value.getUTCDate()}日`;
 }
 
+export function defaultPropagation(species) {
+  return species === 'kangkong' ? 'cutting' : 'seed';
+}
+
 export function createInitialState() {
   const createdAt = new Date().toISOString();
   const templates = [
@@ -58,7 +62,7 @@ export function createInitialState() {
     version: 1,
     plants: templates.map(([name, species, category, waterEvery, feedEvery]) => ({
       id: uid(), name, species, category, status: 'planned', stage: 'seedling',
-      plantedAt: '', location: '', method: 'pot', potSize: '', drainage: true,
+      plantedAt: '', location: '', propagation: defaultPropagation(species), method: 'pot', potSize: '', drainage: true,
       notes: '', photo: '', waterEvery, feedEvery, nextWater: '', nextFeed: '', createdAt,
     })),
     entries: [],
@@ -216,7 +220,8 @@ export function validateBackup(input) {
       stage: choice(item.stage, STAGES, `${label}阶段`, 'seedling'),
       plantedAt: optionalDate(item.plantedAt, `${label}种植日期`),
       location: string(item.location, `${label}位置`, 160, ''),
-      method: choice(item.method, ['pot', 'ground', 'water'], `${label}种植方式`, 'pot'),
+      propagation: choice(item.propagation, ['seed', 'cutting'], `${label}种植方式`, defaultPropagation(item.species)),
+      method: choice(item.method, ['pot', 'ground', 'water'], `${label}栽培环境`, 'pot'),
       potSize: string(item.potSize, `${label}容器尺寸`, 80, ''),
       drainage: boolean(item.drainage, `${label}排水设置`, true),
       notes: string(item.notes, `${label}备注`, 10_000, ''),

@@ -1,7 +1,7 @@
-import { esc, button, icon } from './ui.js';
-import { entryTypes } from './catalog.js?v=3';
-import { daysBetween } from './core.js?v=3';
-import { suggestPlant } from './merge.js';
+import { esc, button, icon } from './ui.js?v=4';
+import { entryTypes } from './catalog.js?v=4';
+import { daysBetween } from './core.js?v=4';
+import { suggestPlant } from './merge.js?v=4';
 
 const shortDate = (date, year = false) => {
   const [y, m, d] = date.split('-');
@@ -36,8 +36,10 @@ export function photoDetail(entry, index) {
   </div>`;
 }
 
-export function renderEntry(entry, plant, compact = false, grouped = false) {
+export function renderEntry(entry, plant) {
   const { type, comparison, height, weight, variety, seeds } = entry;
+  const autoText = (type === 'water' && entry.text === '完成浇水')
+    || (type === 'feed' && entry.text === '完成施肥');
   const name = plant?.name || '花园备注';
   const label = comparison ? '生长对比' : type === 'sow' ? `播种 ${seeds} 粒` : plant ? entryTypes[type] : '';
   const symbol = comparison ? 'camera' : ({garden:'book',sow:'sprout',water:'water',harvest:'harvest',feed:'sun'})[type] || 'leaf';
@@ -45,28 +47,26 @@ export function renderEntry(entry, plant, compact = false, grouped = false) {
     comparison && `相隔 ${daysBetween(comparison[0].date,comparison[1].date)} 天`,
     height != null && `株高 ${height} cm`, weight != null && `采收 ${weightText(weight)}`,
   ].filter(Boolean);
-  return `<article class="journal-entry ${compact ? 'condensed' : ''} ${comparison ? 'with-pair' : ''}">
+  return `<article class="journal-entry">
     <header>
       <span class="entry-marker ${type}">${icon(symbol)}</span>
       <div><h3>${esc(name)}${label ? `<span>${esc(label)}</span>` : ''}</h3>
-      ${!grouped ? `<a href="#journal/${entry.date}" data-action="open-day" data-date="${entry.date}">${shortDate(entry.date,true)}</a>` : ''}
       ${variety ? `<div class="variety">${esc(variety)}</div>` : ''}</div>
       ${metrics.length ? `<div class="journal-metrics">${metrics.map(m => `<span>${m}</span>`).join('')}</div>` : ''}
       ${button(icon('edit'),'edit-entry','icon-button',`data-id="${esc(entry.id)}" aria-label="编辑${esc(name + label)}"`)}
     </header>
     ${pictures(entry)}
-    ${entry.text ? `<p>${esc(entry.text)}</p>` : ''}
+    ${entry.text && !autoText ? `<p>${esc(entry.text)}</p>` : ''}
   </article>`;
 }
 
 function daySection(date, entries, plants) {
-  const city = [...new Set(entries.map(e => e.city).filter(Boolean))].map(esc).join(' · ');
   const weekday = new Date(date+'T12:00:00').getDay();
-  const render = e => renderEntry(e, plants.get(e.plantId), false, true);
+  const render = e => renderEntry(e, plants.get(e.plantId));
   const split = entries.length >= 3 && entries.length <= 5 && entries.filter(e=>e.comparison).length === 1;
   return `<section class="journal-day">
     <header><h2><a href="#journal/${date}">${shortDate(date,true)}</a></h2>
-      <span>周${'日一二三四五六'[weekday]}</span>${city ? `<span>${icon('pin')}${city}</span>` : ''}
+      <span>周${'日一二三四五六'[weekday]}</span>
     </header>
     ${split ? `<div class="journal-split">${render(entries.find(e=>e.comparison))}<div>${entries.filter(e=>!e.comparison).map(render).join('')}</div></div>` : entries.map(render).join('')}
   </section>`;
@@ -88,10 +88,13 @@ export function journalContent(state, entries, filter, date) {
   }
   const filtered = !!date || filter !== 'all';
   const options = [['all','全部植物和备注'],[':garden','花园备注'],...state.plants.map(p=>[p.id,p.name])];
-  const stats = [['book',count,'条记录'],['sprout',seeds,'粒种子'],['camera',photos,'张照片'],['harvest',weightText(harvest),'采收量']];
+  const stats = [
+    count && `${count} 条记录`, seeds && `播种 ${seeds} 粒`,
+    photos && `${photos} 张照片`, harvest && `采收 ${weightText(harvest)}`,
+  ].filter(Boolean).join(' · ');
   return `<div class="journal-view">
     <div class="page-heading">
-      <div><div class="eyebrow">GROWTH JOURNAL</div><h1>生长日记</h1></div>
+      <h1>生长日记</h1>
       <div class="heading-actions">
         ${button(icon('upload')+' 合并日记包','merge-journal','btn btn-outline')}
         ${button(icon('plus')+' 添加记录','new-entry','btn btn-primary')}
@@ -100,13 +103,14 @@ export function journalContent(state, entries, filter, date) {
     <div class="journal-tools">
       <select id="journal-filter" aria-label="按植物筛选">${options.map(([id, label])=>`<option value="${esc(id)}" ${id===filter?'selected':''}>${esc(label)}</option>`).join('')}</select>
       <input id="journal-date" aria-label="按日期筛选" type="date" value="${esc(date)}">
-      ${filtered ? button('查看全部','clear-filter','text-link') : ''}
     </div>
-    ${count ? `<div class="journal-totals">${stats.map(([symbol,n,label])=>`<div>${icon(symbol)}<strong>${n}</strong><span>${label}</span></div>`).join('')}</div>
-      ${[...days].map(([date, group])=>daySection(date, group, plants)).join('')}`
+    ${stats || filtered ? `<div class="journal-totals">
+      <span>${stats}</span>
+      ${filtered ? button('查看全部','clear-filter','text-link') : ''}
+    </div>` : ''}
+    ${count ? [...days].map(([date, group])=>daySection(date, group, plants)).join('')
       : `<div class="empty-state">${icon('book')}<h3>${date ? shortDate(date,true) : ''}暂无记录</h3>
-        <p>${!state.entries.length && date ? '记录保存在各自的浏览器里。换设备后，可在这里导入日记包。' : filtered ? '试试其他日期或植物。' : '可以记录播种、浇水、采收，或添加生长照片。'}</p>
-        ${button('选择日记包（ZIP）','merge-journal','btn btn-outline')}</div>`}
+      </div>`}
   </div>`;
 }
 
@@ -117,7 +121,7 @@ export function previewJournal(state, record, plan) {
   const rows = [record.comparison,...record.sowings].filter(item=>item && incoming.has(item.id)).map(item=>{
     const entry = incoming.get(item.id);
     const suggested = suggestPlant(state, item);
-    const options = choices.map(p=>`<option value="${esc(p.id)}" ${p.id===suggested?'selected':''}>${esc(p.name)} · ${p.status==='planned'?'开始种植': '在种'}${p.location?' · '+esc(p.location):''}</option>`);
+    const options = choices.map(p=>`<option value="${esc(p.id)}" ${p.id===suggested?'selected':''}>${esc(p.name)} · ${p.status==='planned'?'开始种植': '在种'}</option>`);
     return `<div class="merge-row">
       <div><strong>${esc(item.name)} · ${entry.comparison ? '生长对比' : '播种 '+entry.seeds+' 粒'}</strong>
         <div>${esc(entry.variety)}</div></div>

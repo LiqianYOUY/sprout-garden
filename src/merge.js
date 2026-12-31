@@ -1,5 +1,5 @@
-import { catalog } from './catalog.js?v=3';
-import { daysBetween, today, uid, validateBackup, validateId } from './core.js?v=3';
+import { catalog } from './catalog.js?v=4';
+import { daysBetween, defaultPropagation, today, uid, validateBackup, validateId } from './core.js?v=4';
 
 function crop(item) {
   const name = item?.name;
@@ -39,11 +39,11 @@ export function buildJournalMerge(state, record, links = {}) {
     throw new Error('请检查记录包中的播种列表');
   }
   validateId(record.id, '记录包 ID');
-  const { date, city = '', sowings, comparison, note = '' } = record;
+  const { date, sowings, comparison, note = '' } = record;
   const now = today();
   daysBetween(date, now);
-  if (typeof note !== 'string' || note.length > 10000 || typeof city !== 'string' || city.length > 160) {
-    throw new Error('请检查记录包中的备注和城市');
+  if (typeof note !== 'string' || note.length > 10000) {
+    throw new Error('请检查记录包中的备注');
   }
   const total = sowings.reduce((sum, item) => {
     if (!Number.isInteger(item?.seeds) || item.seeds < 1 || item.seeds > 1_000_000) {
@@ -68,7 +68,8 @@ export function buildJournalMerge(state, record, links = {}) {
     const nextWater = date > now ? date : now;
     if (link === ':new') {
       const { category, waterEvery } = catalog[species];
-      const plant = { id: uid(), name, species, category, status: 'growing', stage, plantedAt, nextWater, waterEvery, createdAt };
+      const propagation = isSowing ? 'seed' : defaultPropagation(species);
+      const plant = { id: uid(), name, species, category, status: 'growing', propagation, stage, plantedAt, nextWater, waterEvery, createdAt };
       plants.push(plant);
       return plant.id;
     }
@@ -76,7 +77,8 @@ export function buildJournalMerge(state, record, links = {}) {
     const plant = plants[index];
     if (!plant || plant.status === 'archived') throw new Error('请选择在种或待种的植物');
     if (plant.status === 'planned') {
-      plants[index] = { ...plant, status: 'growing', stage, plantedAt: plant.plantedAt || plantedAt, nextWater: plant.nextWater || nextWater };
+      const propagation = isSowing ? 'seed' : plant.propagation;
+      plants[index] = { ...plant, status: 'growing', propagation, stage, plantedAt: plant.plantedAt || plantedAt, nextWater: plant.nextWater || nextWater };
     }
     return link;
   }
@@ -90,7 +92,7 @@ export function buildJournalMerge(state, record, links = {}) {
       return;
     }
     const plantId = fields.type === 'garden' ? '' : linkPlant(item, fields.type === 'sow');
-    entries.push({ id: uid(), plantId, sourceId, date, city, createdAt, ...fields });
+    entries.push({ id: uid(), plantId, sourceId, date, createdAt, ...fields });
     seedCount += fields.seeds ?? 0;
   }
 

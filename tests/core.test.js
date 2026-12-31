@@ -25,11 +25,31 @@ test('calendar arithmetic survives year boundaries, leap years and Sydney DST bo
 test('initial garden contains only four plans, without invented growth records or tasks', () => {
   const state = createInitialState();
   assert.deepEqual(state.plants.map(plant => plant.species), ['strawberry', 'kangkong', 'pepper', 'tomato']);
+  assert.deepEqual(state.plants.map(plant => plant.propagation), ['seed', 'cutting', 'seed', 'seed']);
   assert.ok(state.plants.every(plant => plant.status === 'planned' && !plant.plantedAt));
   assert.ok(state.plants.every(plant => plant.feedEvery === 0 && !plant.nextFeed));
   assert.deepEqual(state.entries, []);
   state.plants[0].nextWater = today();
   assert.deepEqual(getTasks(state), []);
+});
+
+test('older backups infer propagation without changing previous cultivation settings or history', () => {
+  const state = growingState();
+  const spinach = state.plants.find(plant => plant.species === 'kangkong');
+  Object.assign(spinach, { method: 'water', stage: 'vegetative', status: 'growing', notes: '旧备注' });
+  state.plants.push({ ...state.plants[0], id: 'other', species: 'amaranth', method: 'ground' });
+  state.entries.push({
+    id: 'entry', plantId: spinach.id, type: 'note', text: '原记录', city: '旧城市',
+    photo: '', height: null, weight: null, date: today(), createdAt: spinach.createdAt,
+  });
+  for (const plant of state.plants) delete plant.propagation;
+  const restored = validateBackup(state);
+  assert.deepEqual(restored.plants.map(p => p.propagation), ['seed', 'cutting', 'seed', 'seed', 'seed']);
+  assert.deepEqual(restored.plants.map(({ propagation, ...rest }) => rest), state.plants);
+  assert.deepEqual(restored.entries, state.entries);
+  restored.plants[0].propagation = 'cutting';
+  restored.plants[1].propagation = 'seed';
+  assert.deepEqual(validateBackup(JSON.parse(JSON.stringify(restored))), restored);
 });
 
 test('tasks include overdue care, exclude disabled fertilizer and archives, and sort by date', () => {
@@ -97,6 +117,8 @@ test('invalid backups reject unknown fields, duplicate/orphan IDs, numbers, date
     state => { state.settings.unknown = true; },
     state => { state.plants[1].id = state.plants[0].id; },
     state => { state.plants[0].waterEvery = 0; },
+    state => { state.plants[0].propagation = 'pot'; },
+    state => { state.plants[0].method = 'cutting'; },
     state => { state.plants[0].waterEvery = 1.5; },
     state => { state.plants[0].feedEvery = Infinity; },
     state => { state.settings.lightHours = 25; },
