@@ -1,0 +1,38 @@
+#entry-form label,
+#entry-form .form-error,
+#entry-form .mini-text,
+#entry-form .photo-upload strong {
+  font-size: .875rem;
+  color: #405943;
+}
+#entry-form .form-error { color: #97401b; }
+#entry-form .entry-pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 1rem;
+}
+#entry-form .photo-slot { min-width: 0; }
+#entry-form .photo-slot .photo-upload {
+  margin: 0;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+#entry-form .photo-slot[aria-busy=true] strong::after { content: ' · 处理中'; }
+#entry-form .photo-slot [data-show=pair] { margin-top: .75rem; }
+#entry-form .photo-slot .mini-text { padding: .5rem 0; }
+#entry-form .picture-preview {
+  flex: 0 0 4.5rem;
+  display: grid;
+  place-items: center;
+  height: 4rem;
+  background: #e8eedf;
+  color: #5b7752;
+  overflow: hidden;
+  border-radius: .5rem;
+}
+#entry-form .picture-preview > * { grid-area: 1 / 1; }
+#entry-form .picture-preview img { height: 4rem; width: 4.5rem; }
+#entry-form input[type=date] { min-width: 0; }
+@media (max-width: 540px) {
+  #entry-form .form-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+}

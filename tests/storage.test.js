@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // A small transactional test double. It serializes transactions and rolls back
 // aborted writes, so independent module instances exercise stale-tab protection.
 function memoryDatabase() {
-  let records = new Map(), queue = Promise.resolve(), failWrite = false;
+  let records = new Map(), queue = Promise.resolve(), failWriteAt = 0;
   const database = {
     objectStoreNames: { contains: () => true },
     close() {},
@@ -24,7 +24,7 @@ function memoryDatabase() {
             put(value, key) {
               const request = {};
               operations.push({ request, execute: staged => {
-                if (failWrite) { failWrite = false; throw new Error('QuotaExceededError'); }
+                if (failWriteAt && --failWriteAt === 0) throw new Error('QuotaExceededError');
                 staged.set(key, structuredClone(value));
                 return key;
               } });
@@ -68,7 +68,7 @@ function memoryDatabase() {
     },
     snapshot: () => structuredClone(records.get('state')),
     revision: () => records.get('revision'),
-    failNextWrite: () => { failWrite = true; },
+    failNextWrite: (at = 1) => { failWriteAt = at; },
     corruptState: value => { records.set('state', value); },
   };
 }
@@ -141,4 +141,48 @@ test('damaged stored data rejects loading without resetting the database', async
   database.corruptState(invalid);
   await assert.rejects(storage.loadState());
   assert.deepEqual(database.snapshot(), invalid);
+}));
+
+test('a merge preserves the entire previous garden across ordinary edits and reloads', async () => withDatabase(async () => {
+  const storage = await freshStorage();
+  const garden = await storage.loadState();
+  garden.settings.lightHours = 5;
+  garden.entries.push({
+    id: 'history', plantId: garden.plants[0].id, date: '2025-02-02', type: 'note',
+    text: '新叶', photo: 'data:image/jpeg;base64,/9j/2Q==', height: 3, weight: null,
+    createdAt: '2025-02-02T00:00:00.000Z',
+  });
+  await storage.saveState(garden);
+  assert.equal(await storage.loadImportBackup(), null);
+  const changed = structuredClone(garden);
+  changed.plants[0].notes = '新记录';
+  await storage.saveState(changed, { backupBeforeImport: true });
+  changed.settings.gardenName = '改名后';
+  await storage.saveState(changed);
+  const reloaded = await freshStorage();
+  const backup = await reloaded.loadImportBackup();
+  assert.deepEqual(backup.state, garden);
+  assert.equal(new Date(backup.createdAt).toISOString(), backup.createdAt);
+  assert.deepEqual(await reloaded.loadState(), changed);
+  await reloaded.saveState(garden, { backupBeforeImport: true });
+  assert.deepEqual((await reloaded.loadImportBackup()).state, changed);
+}));
+
+test('failed or stale merges preserve both the saved garden and its last backup', async () => withDatabase(async database => {
+  const storage = await freshStorage(), stale = await freshStorage();
+  const garden = await storage.loadState();
+  const pending = await stale.loadState();
+  garden.settings.gardenName = '已更新的花园';
+  await storage.saveState(garden, { backupBeforeImport: true });
+  const backup = await stale.loadImportBackup();
+  assert.deepEqual(backup.state, pending);
+  await assert.rejects(stale.saveState(pending, { backupBeforeImport: true }), { code: 'STALE_STATE' });
+  assert.deepEqual(await storage.loadImportBackup(), backup);
+  for (const write of [1, 2, 3]) {
+    database.failNextWrite(write);
+    await assert.rejects(storage.saveState(pending, { backupBeforeImport: true }), /未能保存/);
+    assert.deepEqual(database.snapshot(), garden);
+    assert.deepEqual(await storage.loadImportBackup(), backup);
+    assert.equal(database.revision(), 2);
+  }
 }));

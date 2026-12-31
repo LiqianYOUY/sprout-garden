@@ -1,9 +1,10 @@
-import { createInitialState, validateBackup } from './core.js';
+import { createInitialState, validateBackup } from './core.js?v=3';
 
 const DATABASE = 'sprout-garden';
 const STORE = 'garden';
 const KEY = 'state';
 const REVISION = 'revision';
+const IMPORT_BACKUP = 'before-import';
 let databasePromise;
 let writeQueue = Promise.resolve();
 let loadedRevision;
@@ -37,11 +38,14 @@ function openDatabase() {
 }
 
 /** Check-and-write occur in one transaction, so an older tab cannot overwrite newer work. */
-async function writeState(state, expectedRevision) {
+async function writeState(state, expectedRevision, backupBeforeImport) {
   const database = await openDatabase();
   return new Promise((resolve, reject) => {
     const transaction = database.transaction(STORE, 'readwrite');
     const store = transaction.objectStore(STORE);
+    // Requests in a transaction run in order, so the previous state is ready
+    // when the revision arrives. A failed write rolls back all three keys.
+    const previous = backupBeforeImport ? store.get(KEY) : null;
     const request = store.get(REVISION);
     let operationError, nextRevision;
     request.onsuccess = () => {
@@ -55,6 +59,11 @@ async function writeState(state, expectedRevision) {
         }
         nextRevision = actualRevision + 1;
         revisionNumber(nextRevision);
+        if (previous) {
+          if (previous.result === undefined) throw new Error('找不到当前花园，请刷新后重新导入。');
+          validateBackup(previous.result);
+          store.put({ state: previous.result, createdAt: new Date().toISOString() }, IMPORT_BACKUP);
+        }
         store.put(state, KEY);
         store.put(nextRevision, REVISION);
       } catch (error) { operationError = error; transaction.abort(); }
@@ -64,14 +73,28 @@ async function writeState(state, expectedRevision) {
   });
 }
 
-export async function saveState(state) {
+export async function saveState(state, { backupBeforeImport = false } = {}) {
   // Validate and detach before entering the queue: rejected input cannot replace the existing state.
   const normalized = validateBackup(state);
   const expectedRevision = loadedRevision ?? 0;
-  const operation = writeQueue.catch(() => {}).then(() => writeState(normalized, expectedRevision));
+  const operation = writeQueue.catch(() => {}).then(() => writeState(normalized, expectedRevision, backupBeforeImport));
   writeQueue = operation;
   loadedRevision = await operation;
   return normalized;
+}
+
+export async function loadImportBackup() {
+  await writeQueue.catch(() => {});
+  const database = await openDatabase();
+  const backup = await new Promise((resolve, reject) => {
+    const transaction = database.transaction(STORE, 'readonly');
+    const request = transaction.objectStore(STORE).get(IMPORT_BACKUP);
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = transaction.onerror = () => reject(new Error('无法读取导入前备份。', { cause: transaction.error }));
+  });
+  if (backup === undefined) return null;
+  if (typeof backup?.createdAt !== 'string' || !Number.isFinite(Date.parse(backup.createdAt))) throw new Error('导入前备份时间无效。');
+  return { state: validateBackup(backup.state), createdAt: backup.createdAt };
 }
 
 export async function loadState() {

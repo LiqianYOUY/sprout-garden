@@ -1,13 +1,13 @@
 const DAY_MS = 86_400_000;
 const PHOTO_LIMIT = 2 * 1024 * 1024;
 const BACKUP_LIMIT = 60 * 1024 * 1024;
-const SPECIES = ['strawberry', 'kangkong', 'pepper', 'tomato', 'lettuce', 'custom'];
+const SPECIES = ['strawberry', 'kangkong', 'pepper', 'tomato', 'lettuce', 'amaranth', 'custom'];
 const CATEGORIES = ['fruit', 'vegetable', 'herb', 'other'];
 const STATUSES = ['planned', 'growing', 'archived'];
 const STAGES = ['seed', 'seedling', 'vegetative', 'flowering', 'fruiting', 'harvest'];
-const ENTRY_TYPES = ['note', 'water', 'feed', 'harvest', 'stage', 'prune', 'repot', 'pest'];
+const ENTRY_TYPES = ['note', 'water', 'feed', 'harvest', 'stage', 'prune', 'repot', 'pest', 'sow', 'garden'];
 const PLANT_FIELDS = ['id', 'name', 'species', 'category', 'status', 'stage', 'plantedAt', 'location', 'method', 'potSize', 'drainage', 'notes', 'photo', 'waterEvery', 'feedEvery', 'nextWater', 'nextFeed', 'createdAt'];
-const ENTRY_FIELDS = ['id', 'plantId', 'type', 'date', 'text', 'photo', 'height', 'weight', 'createdAt'];
+const ENTRY_FIELDS = ['id', 'plantId', 'type', 'date', 'text', 'photo', 'height', 'weight', 'createdAt', 'sourceId', 'seeds', 'variety', 'city', 'comparison'];
 
 export function uid() {
   if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
@@ -130,7 +130,7 @@ function boolean(value, label, fallback) {
   return value;
 }
 
-function id(value, label) {
+export function validateId(value, label) {
   if (typeof value !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/.test(value)) throw new Error(`${label}不正确`);
   return value;
 }
@@ -162,6 +162,25 @@ function photo(value, label) {
   return value;
 }
 
+function comparisonPhotos(images, date, label) {
+  if (!Array.isArray(images) || images.length !== 2) throw new Error(`${label}需要两张对比照片`);
+  const pair = images.map(image => {
+    plainObject(image, label, ['date', 'caption', 'description', 'photo']);
+    dateMillis(image.date, `${label}拍摄日期`);
+    if (!image.photo) throw new Error(`${label}缺少照片`);
+    return {
+      date: image.date,
+      caption: string(image.caption, '照片标题', 160, ''),
+      description: string(image.description, '照片描述', 1000, ''),
+      photo: photo(image.photo, label),
+    };
+  });
+  if (pair[0].date >= pair[1].date || pair[1].date > date) {
+    throw new Error(`${label}的两张照片应按日期先后排列，且不晚于记录日期`);
+  }
+  return pair;
+}
+
 /** Creates a detached, known-field-only state. It never mutates its input or persisted data. */
 export function validateBackup(input) {
   plainObject(input, '备份', ['version', 'plants', 'entries', 'settings']);
@@ -179,7 +198,7 @@ export function validateBackup(input) {
   if (input.settings.lightHours !== undefined) settings.lightHours = number(input.settings.lightHours, '每日光照', 0, 24, undefined, false);
   const seen = new Set();
   const uniqueId = (value, label) => {
-    const result = id(value, label);
+    const result = validateId(value, label);
     if (seen.has(result)) throw new Error(`备份包含重复 ID：${result}`);
     seen.add(result);
     return result;
@@ -210,20 +229,40 @@ export function validateBackup(input) {
     };
   });
   const plantIds = new Set(plants.map(plant => plant.id));
+  const sources = new Set();
   const entries = input.entries.map((item, index) => {
     const label = `记录 ${index + 1}`;
     plainObject(item, label, ENTRY_FIELDS);
-    const plantId = id(item.plantId, `${label}所属植物`);
-    if (!plantIds.has(plantId)) throw new Error(`${label}关联了不存在的植物`);
+    const type = choice(item.type, ENTRY_TYPES, `${label}类型`, 'note');
+    const plantId = item.plantId;
+    if (type === 'garden') {
+      if (plantId !== '') throw new Error('花园日记不关联单株植物');
+    } else if (!plantIds.has(plantId)) throw new Error(`${label}关联了不存在的植物`);
     dateMillis(item.date, `${label}日期`);
-    return {
-      id: uniqueId(item.id, `${label} ID`), plantId,
-      type: choice(item.type, ENTRY_TYPES, `${label}类型`, 'note'), date: item.date,
+    const entry = {
+      id: uniqueId(item.id, `${label} ID`), plantId, type, date: item.date,
       text: string(item.text, `${label}内容`, 10_000, ''), photo: photo(item.photo, `${label}照片`),
       height: item.height === null || item.height === undefined ? null : number(item.height, `${label}高度`, 0, 100_000, undefined, false),
       weight: item.weight === null || item.weight === undefined ? null : number(item.weight, `${label}收获重量`, 0, 1_000_000_000, undefined, false),
       createdAt: timestamp(item.createdAt, `${label}创建时间`),
     };
+    if (item.sourceId !== undefined) {
+      entry.sourceId = validateId(item.sourceId, '导入记录 ID');
+      if (sources.has(entry.sourceId)) throw new Error('备份包含重复的导入记录');
+      sources.add(entry.sourceId);
+    }
+    if (item.city !== undefined) entry.city = string(item.city, '城市', 160);
+    if (type === 'sow') {
+      entry.seeds = number(item.seeds, '播种数量', 1, 1_000_000);
+      entry.variety = string(item.variety, '品种', 160, '');
+    } else if (item.seeds !== undefined || item.variety !== undefined) {
+      throw new Error('仅播种记录可填写种子数量和品种');
+    }
+    if (item.comparison !== undefined) {
+      if (entry.photo) throw new Error('请在单张照片和对比照片中选择一种');
+      entry.comparison = comparisonPhotos(item.comparison, item.date, label);
+    }
+    return entry;
   });
   const result = { version: 1, plants, entries, settings };
   // Match the UI's import limit, including UTF-8 text and exported indentation.

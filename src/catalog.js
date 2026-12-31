@@ -4,8 +4,9 @@ export const catalog = {
   pepper:{name:'青椒',en:'Capsicum',latin:'Capsicum annuum',category:'vegetable',tag:'青椒种植要点',color:'#e6eddf',waterEvery:2,feedEvery:0,light:'阳光充足',hint:'浇透后根据土壤湿度再浇。盆栽和沙质土更容易失水，果实变重后可加支撑。',steps:['选择健康幼苗，准备疏松、排水良好的基质。','给足光照，室内窗边留意直射时长。','观察花朵和坐果，必要时提供支撑。','按品种和口味选择绿色或成熟色采收。'],source:'https://www.bunnings.com.au/diy-advice/garden/planting-and-growing/how-to-grow-capsicum',sourceLabel:'Bunnings Australia'},
   tomato:{name:'小番茄',en:'Cherry tomato',latin:'Solanum lycopersicum',category:'fruit',tag:'小番茄种植要点',color:'#f4e9dc',waterEvery:1,feedEvery:0,light:'阳光充足',hint:'保持盆土湿度稳定，种植时准备支架。按品种选择容器大小，室内注意通风和授粉。',steps:['选择适合容器的品种，预留充足根系空间。','种植时立好支架，避免后期损伤根系。','观察土壤湿度，浇根部，避免忽干忽湿。','果实充分转色后采收，记录重量和口感。'],source:'https://www.yates.com.au/how-to-grow/tomatoes/',sourceLabel:'Yates Australia'},
   lettuce:{name:'生菜',en:'Lettuce',latin:'Lactuca sativa',category:'vegetable',tag:'生菜种植要点',color:'#edf0d9',waterEvery:1,feedEvery:0,light:'明亮、避免酷热',hint:'根据盆土和叶片状态浇水，记录移栽恢复、外叶采收和抽薹。',steps:['为带根植株准备有排水孔的花盆和种植基质。','栽稳根部，让生长点露在土面之上。','留意新叶和恢复情况，避免长期积水。','分次记录采收；抽薹开花时可记录留种情况。'],source:'https://www.yates.com.au/how-to-grow/lettuce/',sourceLabel:'Yates Australia'},
+  amaranth:{name:'红苋菜',en:'Red amaranth',latin:'Amaranthus',category:'vegetable',tag:'红苋菜种植记录',color:'#f4e9e6',waterEvery:1,feedEvery:0,light:'记录日照时长',hint:'播种时记下品种和粒数，出苗后可以拍照对比长势。',steps:['按种子包装上的说明播种，记录日期和粒数。','出苗后，记录发芽数量和第一片真叶出现的日期。','在相同角度拍摄两次，比较株高和叶色。','分次采收时，分别记录重量。']},
   custom:{name:'其他植物',en:'Other plants',latin:'',category:'other',tag:'植物记录要点',color:'#e9eae2',waterEvery:2,feedEvery:0,light:'按植物需要设置',hint:'按植物种类、盆土湿度和种植环境设置浇水检查。',steps:['记录名称、来源和种植位置。','填写容器、种植方式和日照情况。','观察叶片和基质，调整提醒频率。','拍照记录生长变化。']}
 };
 export const stages = {seed:'播种',seedling:'幼苗',vegetative:'生长',flowering:'开花',fruiting:'结果',harvest:'可采收'};
 export const categories = {fruit:'水果',vegetable:'蔬菜',herb:'香草',other:'其他'};
-export const entryTypes = {note:'生长观察',water:'浇水',feed:'施肥',harvest:'采收',stage:'阶段变化',prune:'修剪',repot:'移栽 / 换盆',pest:'虫害观察'};
+export const entryTypes = {note:'生长观察',sow:'播种',garden:'花园备注',water:'浇水',feed:'施肥',harvest:'采收',stage:'阶段变化',prune:'修剪',repot:'移栽 / 换盆',pest:'虫害观察'};
