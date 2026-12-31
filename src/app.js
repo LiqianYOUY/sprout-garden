@@ -282,7 +282,7 @@ function taskCard(task) {
     <img src="${esc(art(plant))}" alt="" class="task-thumbnail">
     <div class="task-info">
       ${button(esc(plant.name), 'detail', 'plain-button', `data-id="${esc(plant.id)}"`)}
-      <span>${water ? '检检查水分' : '施肥'}${careFilter === 'week' || task.overdue ? ' · ' + date : ''}</span>
+      <span>${water ? '检查水分' : '施肥'}${careFilter === 'week' || task.overdue ? ' · ' + date : ''}</span>
     </div>
     ${task.due > today() ? button('编辑档案', 'edit-plant', 'text-link', `data-id="${esc(plant.id)}"`) : careActions(task)}
   </div>`;
@@ -520,7 +520,7 @@ function detailDialog(id) {
     ['品种', entries.find((e) => e.variety)?.variety],
     ['种植日期', p.plantedAt],
     ['栽培环境', [media[p.method], p.potSize].filter(Boolean).join(' · ')],
-    ['检检查水分', growing && p.nextWater && dateText(p.nextWater)],
+    ['下次检查', growing && p.nextWater && dateText(p.nextWater)],
     ['下次施肥', growing && p.nextFeed && dateText(p.nextFeed)],
   ];
   openDialog(
@@ -593,7 +593,7 @@ function syncBanner() {
 }
 function githubSettings() {
   return `<div class="sync-panel"><h2>GitHub 同步</h2>
-    <p>${esc(syncIssue || (connection ? '已连接，保存时自动同步。' : '未连接。连接后，保存时自动同步。'))}</p>
+    <p>${esc(syncIssue || (connection ? '已连接，保存时自动同步。' : '连接后自动保存到私有仓库。'))}</p>
     <div class="backup-actions">
       ${button(connection ? '检查更新' : '连接 GitHub', 'connect-github', 'btn btn-primary')}
       ${connection ? button('断开', 'disconnect-github', 'btn btn-outline') : ''}

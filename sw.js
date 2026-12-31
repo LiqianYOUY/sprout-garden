@@ -1,8 +1,8 @@
-const CACHE = 'sprout-garden-v4';
-const SHELL = './index.html?v=4';
+const CACHE = 'sprout-garden-v5';
+const SHELL = './index.html?v=5';
 const FILES = [
   SHELL, './manifest.webmanifest',
-  './src/app.js?v=4', './src/core.js?v=4', './src/storage.js?v=4', './src/catalog.js?v=4',
+  './src/app.js?v=5', './src/core.js?v=4', './src/storage.js?v=4', './src/catalog.js?v=4',
   './src/github.js?v=4', './src/archive.js', './src/merge.js?v=4', './src/ui.js?v=4', './src/journal.js?v=4', './src/entry-form.js?v=4',
   './src/styles.css?v=4', './src/journal.css?v=4', './src/entry-form.css?v=4',
   './assets/icon.svg', './assets/hero-garden.svg', './assets/strawberry.svg', './assets/kangkong.svg',
